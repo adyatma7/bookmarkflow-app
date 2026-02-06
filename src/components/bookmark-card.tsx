@@ -2,7 +2,7 @@
 "use client"
 
 import * as React from "react"
-import { ExternalLink, Trash2, Tag, Clock } from "lucide-react"
+import { ExternalLink, Trash2, Tag, Clock, Sparkles, Loader2 } from "lucide-react"
 import { doc, serverTimestamp } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
 import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { STATUS_OPTIONS } from "@/types/bookmark"
+import { Separator } from "@/components/ui/separator"
 
 interface BookmarkCardProps {
   bookmark: Bookmark
@@ -56,7 +57,6 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
   const formattedDate = React.useMemo(() => {
     try {
       if (!bookmark.createdAt) return ""
-      // Handle both Firestore Timestamp and Date object
       const date = (bookmark.createdAt as any).toDate ? (bookmark.createdAt as any).toDate() : new Date(bookmark.createdAt as any)
       return format(date, "MMM d, yyyy")
     } catch (e) {
@@ -66,7 +66,7 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
 
   return (
     <Card className="group border-primary/10 hover:border-primary/30 transition-all bg-white shadow-sm overflow-hidden">
-      <div className="flex flex-col sm:flex-row">
+      <div className="flex flex-col sm:row">
         <div className="flex-1 p-5">
           <div className="flex items-start justify-between mb-2">
             <div className="flex flex-wrap gap-2 items-center">
@@ -100,8 +100,36 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
             </p>
           )}
 
+          {/* AI Summary Section */}
+          <div className="mt-4 bg-accent/5 rounded-lg p-3 border border-accent/10">
+            <div className="flex items-center gap-2 mb-2 text-accent">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="text-[10px] font-bold uppercase tracking-wider">AI Insight</span>
+            </div>
+            
+            {!bookmark.aiSummary ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground italic py-1">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                AI is generating summary...
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-foreground/90 leading-relaxed italic">
+                  "{bookmark.aiSummary.shortSummary}"
+                </p>
+                {bookmark.aiSummary.bulletPoints.length > 0 && (
+                  <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-1">
+                    {bookmark.aiSummary.bulletPoints.map((point, idx) => (
+                      <li key={idx} className="leading-snug">{point}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
           {bookmark.tags && bookmark.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-3">
+            <div className="flex flex-wrap gap-1 mt-4">
               {bookmark.tags.map(tag => (
                 <div key={tag} className="flex items-center gap-1 text-[10px] bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
                   <Tag className="h-2 w-2" />

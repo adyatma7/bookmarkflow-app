@@ -1,7 +1,8 @@
+
 'use server';
 
 /**
- * @fileOverview A flow that automatically generates a short summary of a bookmarked webpage using the Google Gemini API.
+ * @fileOverview A flow that automatically generates a short summary, bullet points, and tags for a bookmarked webpage.
  *
  * - summarizeBookmark - A function that handles the bookmark summarization process.
  * - SummarizeBookmarkInput - The input type for the summarizeBookmark function.
@@ -17,19 +18,33 @@ const SummarizeBookmarkInputSchema = z.object({
 export type SummarizeBookmarkInput = z.infer<typeof SummarizeBookmarkInputSchema>;
 
 const SummarizeBookmarkOutputSchema = z.object({
-  summary: z.string().describe('A short summary of the webpage content.'),
+  shortSummary: z.string().describe('A 1-2 sentence summary of the webpage.'),
+  bulletPoints: z.array(z.string()).describe('3-5 key takeaways from the content.'),
+  tags: z.array(z.string()).describe('3-5 relevant tags for categorization.'),
 });
 export type SummarizeBookmarkOutput = z.infer<typeof SummarizeBookmarkOutputSchema>;
 
-export async function summarizeBookmark(input: SummarizeBookmarkInput): Promise<SummarizeBookmarkOutput> {
-  return summarizeBookmarkFlow(input);
+export async function summarizeBookmark(input: SummarizeBookmarkInput): Promise<SummarizeBookmarkOutput | null> {
+  try {
+    return await summarizeBookmarkFlow(input);
+  } catch (error) {
+    console.error('summarizeBookmark failed:', error);
+    return null;
+  }
 }
 
 const summarizeBookmarkPrompt = ai.definePrompt({
   name: 'summarizeBookmarkPrompt',
   input: {schema: SummarizeBookmarkInputSchema},
   output: {schema: SummarizeBookmarkOutputSchema},
-  prompt: `You are an expert web content summarizer. Please provide a concise summary of the content found at the following URL: {{{url}}}. The summary should be no more than 200 words.`,
+  prompt: `You are an expert content analyzer. Analyze the webpage at the following URL: {{{url}}}.
+  
+  Provide:
+  1. A very concise 1-2 sentence summary.
+  2. Exactly 3-5 bullet points of key takeaways.
+  3. 3-5 relevant lowercase tags for organization.
+  
+  If you cannot access the URL, provide a generic summary based on the domain or return a graceful failure.`,
 });
 
 const summarizeBookmarkFlow = ai.defineFlow(
@@ -39,12 +54,8 @@ const summarizeBookmarkFlow = ai.defineFlow(
     outputSchema: SummarizeBookmarkOutputSchema,
   },
   async input => {
-    try {
-      const {output} = await summarizeBookmarkPrompt(input);
-      return output!;
-    } catch (e) {
-      console.error('Error summarizing bookmark:', e);
-      return {summary: 'Failed to generate summary.'};
-    }
+    const {output} = await summarizeBookmarkPrompt(input);
+    if (!output) throw new Error('No output from AI');
+    return output;
   }
 );

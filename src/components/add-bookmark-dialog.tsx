@@ -6,10 +6,11 @@ import { Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { collection, serverTimestamp } from "firebase/firestore"
+import { collection, serverTimestamp, doc } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
-import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
-import { STATUS_OPTIONS, type BookmarkStatus } from "@/types/bookmark"
+import { addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { STATUS_OPTIONS } from "@/types/bookmark"
+import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -64,7 +65,7 @@ export function AddBookmarkDialog() {
     },
   })
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!db) return;
 
     const tagsArray = values.tags 
@@ -73,7 +74,8 @@ export function AddBookmarkDialog() {
 
     const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks")
     
-    addDocumentNonBlocking(colRef, {
+    // 1. Add the document
+    const docPromise = addDocumentNonBlocking(colRef, {
       url: values.url,
       title: values.title,
       description: values.description || "",
@@ -86,6 +88,26 @@ export function AddBookmarkDialog() {
 
     setOpen(false)
     form.reset()
+
+    // 2. Trigger AI processing asynchronously
+    const docRef = await docPromise
+    if (docRef) {
+      summarizeBookmark({ url: values.url }).then((result) => {
+        if (result) {
+          // Combine original tags with AI tags, ensuring uniqueness
+          const combinedTags = Array.from(new Set([...tagsArray, ...result.tags]))
+          
+          updateDocumentNonBlocking(docRef, {
+            aiSummary: {
+              shortSummary: result.shortSummary,
+              bulletPoints: result.bulletPoints
+            },
+            tags: combinedTags,
+            updatedAt: serverTimestamp(),
+          })
+        }
+      }).catch(err => console.error("AI summarization error:", err))
+    }
   }
 
   return (
@@ -100,7 +122,7 @@ export function AddBookmarkDialog() {
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl text-primary">Add Bookmark</DialogTitle>
           <DialogDescription>
-            Save a link to your collection.
+            Save a link to your collection. AI will automatically generate a summary.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

@@ -1,10 +1,11 @@
+
 "use client"
 
 import * as React from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import type { Bookmark } from "@/types/bookmark"
-import { ExternalLink, Tag } from "lucide-react"
+import { ExternalLink, Tag, Sparkles, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface KanbanItemProps {
@@ -56,9 +57,14 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
         </a>
       </div>
 
-      {bookmark.description && (
-        <p className="text-xs text-muted-foreground line-clamp-2 mt-1 mb-2">
-          {bookmark.description}
+      {!bookmark.aiSummary ? (
+        <div className="flex items-center gap-1 text-[9px] text-muted-foreground italic mb-2">
+          <Loader2 className="h-2.5 w-2.5 animate-spin" />
+          Analyzing...
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1 mb-2 italic">
+          {bookmark.aiSummary.shortSummary}
         </p>
       )}
 

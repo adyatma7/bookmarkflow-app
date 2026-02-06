@@ -3,6 +3,11 @@ import { Timestamp } from "firebase/firestore";
 
 export type BookmarkStatus = 'to-read' | 'reading' | 'done';
 
+export interface AiSummary {
+  shortSummary: string;
+  bulletPoints: string[];
+}
+
 export interface Bookmark {
   id: string;
   url: string;
@@ -10,7 +15,7 @@ export interface Bookmark {
   description: string;
   status: BookmarkStatus;
   tags: string[];
-  aiSummary: null;
+  aiSummary: AiSummary | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
