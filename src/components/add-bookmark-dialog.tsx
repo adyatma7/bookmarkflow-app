@@ -3,14 +3,13 @@
 
 import * as React from "react"
 import { Plus } from "lucide-react"
-import { useForm } from "react-form"
 import { useForm as useHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { collection, serverTimestamp, doc } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
-import { STATUS_OPTIONS } from "@/types/bookmark"
+import { STATUS_OPTIONS, type ReadLength } from "@/types/bookmark"
 import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
 
 import { Button } from "@/components/ui/button"
@@ -66,6 +65,13 @@ export function AddBookmarkDialog() {
     },
   })
 
+  const getReadLength = (text: string): ReadLength => {
+    const wordCount = text.trim().split(/\s+/).filter(Boolean).length
+    if (wordCount < 200) return "Short"
+    if (wordCount <= 600) return "Medium"
+    return "Long"
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!db) return;
 
@@ -75,12 +81,17 @@ export function AddBookmarkDialog() {
 
     const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks")
     
-    // 1. Add the document
+    // Determine source text for read length (Priority: description > title)
+    const sourceText = values.description || values.title
+    const readLength = getReadLength(sourceText)
+
+    // 1. Add the document synchronously with calculated readLength
     const docPromise = addDocumentNonBlocking(colRef, {
       url: values.url,
       title: values.title,
       description: values.description || "",
       status: values.status,
+      readLength,
       tags: tagsArray,
       aiSummary: null,
       userId: DEMO_USER_ID,
@@ -96,9 +107,7 @@ export function AddBookmarkDialog() {
     if (docRef) {
       summarizeBookmark({ url: values.url }).then((result) => {
         if (result) {
-          // Combine original tags with AI tags, ensuring uniqueness
           const combinedTags = Array.from(new Set([...tagsArray, ...result.tags]))
-          
           updateDocumentNonBlocking(docRef, {
             aiSummary: {
               shortSummary: result.shortSummary,

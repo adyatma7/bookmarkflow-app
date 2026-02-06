@@ -5,7 +5,7 @@ import * as React from "react"
 import { BookmarkIcon, Loader2, Search, LayoutList, LayoutGrid, Database, Sparkles } from "lucide-react"
 import { collection, query, orderBy, serverTimestamp } from "firebase/firestore"
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
-import type { Bookmark } from "@/types/bookmark"
+import type { Bookmark, ReadLength } from "@/types/bookmark"
 import { SAMPLE_BOOKMARKS } from "@/lib/sample-data"
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
 
@@ -42,12 +42,20 @@ export default function Home() {
     );
   }, [bookmarks, searchQuery]);
 
+  const getReadLength = (text: string): ReadLength => {
+    const wordCount = text.trim().split(/\s+/).filter(Boolean).length
+    if (wordCount < 200) return "Short"
+    if (wordCount <= 600) return "Medium"
+    return "Long"
+  }
+
   const handleAddSamples = () => {
     if (!db) return;
     const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks");
     SAMPLE_BOOKMARKS.forEach((sample) => {
       addDocumentNonBlocking(colRef, {
         ...sample,
+        readLength: getReadLength(sample.description || sample.title),
         userId: DEMO_USER_ID,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

@@ -14,6 +14,10 @@
           "type": "string",
           "enum": ["to-read", "reading", "done"]
         },
+        "readLength": {
+          "type": "string",
+          "enum": ["Short", "Medium", "Long"]
+        },
         "tags": {
           "type": "array",
           "items": { "type": "string" }
@@ -22,7 +26,7 @@
         "createdAt": { "type": "object", "description": "Firestore Timestamp" },
         "updatedAt": { "type": "object", "description": "Firestore Timestamp" }
       },
-      "required": ["url", "title", "status", "createdAt", "updatedAt"]
+      "required": ["url", "title", "status", "readLength", "createdAt", "updatedAt"]
     }
   },
   "auth": {
