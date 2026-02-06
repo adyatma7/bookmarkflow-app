@@ -1,14 +1,15 @@
+
 "use client"
 
 import * as React from "react"
-import { Plus, Loader2, Sparkles } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { collection, addDoc, serverTimestamp } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
-import { CATEGORIES, type Category } from "@/types/bookmark"
+import { collection, serverTimestamp } from "firebase/firestore"
+import { useFirestore } from "@/firebase"
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { STATUS_OPTIONS, type BookmarkStatus } from "@/types/bookmark"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -23,7 +24,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -38,20 +38,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
 
 const formSchema = z.object({
   url: z.string().url("Please enter a valid URL"),
-  title: z.string().min(2, "Title must be at least 2 characters"),
+  title: z.string().min(1, "Title is required"),
   description: z.string().optional(),
-  category: z.string(),
+  status: z.enum(["to-read", "reading", "done"]),
   tags: z.string().optional(),
 })
 
+const DEMO_USER_ID = "demo-user"
+
 export function AddBookmarkDialog() {
   const [open, setOpen] = React.useState(false)
-  const [isSummarizing, setIsSummarizing] = React.useState(false)
-  const [summary, setSummary] = React.useState("")
+  const db = useFirestore()
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -59,57 +59,33 @@ export function AddBookmarkDialog() {
       url: "",
       title: "",
       description: "",
-      category: "General",
+      status: "to-read",
       tags: "",
     },
   })
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    try {
-      let finalSummary = summary
-      if (!finalSummary && values.url) {
-        setIsSummarizing(true)
-        const result = await summarizeBookmark({ url: values.url })
-        finalSummary = result.summary
-        setIsSummarizing(false)
-      }
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!db) return;
 
-      const tagsArray = values.tags ? values.tags.split(",").map(tag => tag.trim()).filter(Boolean) : []
+    const tagsArray = values.tags 
+      ? values.tags.split(",").map(tag => tag.trim()).filter(Boolean) 
+      : []
 
-      await addDoc(collection(db, "bookmarks"), {
-        url: values.url,
-        title: values.title,
-        description: values.description || "",
-        summary: finalSummary,
-        category: values.category as Category,
-        tags: tagsArray,
-        createdAt: Date.now(),
-      })
+    const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks")
+    
+    addDocumentNonBlocking(colRef, {
+      url: values.url,
+      title: values.title,
+      description: values.description || "",
+      status: values.status,
+      tags: tagsArray,
+      aiSummary: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
 
-      setOpen(false)
-      form.reset()
-      setSummary("")
-    } catch (error) {
-      console.error("Error adding bookmark:", error)
-    }
-  }
-
-  const handleSummarize = async () => {
-    const url = form.getValues("url")
-    if (!url || !z.string().url().safeParse(url).success) {
-      form.setError("url", { message: "Enter a valid URL first" })
-      return
-    }
-
-    setIsSummarizing(true)
-    try {
-      const result = await summarizeBookmark({ url })
-      setSummary(result.summary)
-    } catch (error) {
-      console.error("Summarization error:", error)
-    } finally {
-      setIsSummarizing(false)
-    }
+    setOpen(false)
+    form.reset()
   }
 
   return (
@@ -117,14 +93,14 @@ export function AddBookmarkDialog() {
       <DialogTrigger asChild>
         <Button className="font-headline">
           <Plus className="mr-2 h-4 w-4" />
-          Add Bookmark
+          New Bookmark
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle className="font-headline text-2xl text-primary">Add New Bookmark</DialogTitle>
+          <DialogTitle className="font-headline text-2xl text-primary">Add Bookmark</DialogTitle>
           <DialogDescription>
-            Save a link and let Gemini generate a smart summary for you.
+            Save a link to your collection.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -136,19 +112,7 @@ export function AddBookmarkDialog() {
                 <FormItem>
                   <FormLabel>URL</FormLabel>
                   <FormControl>
-                    <div className="flex gap-2">
-                      <Input placeholder="https://example.com" {...field} />
-                      <Button 
-                        type="button" 
-                        variant="secondary" 
-                        size="icon" 
-                        title="Auto-summarize"
-                        onClick={handleSummarize}
-                        disabled={isSummarizing}
-                      >
-                        {isSummarizing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-primary" />}
-                      </Button>
-                    </div>
+                    <Input placeholder="https://..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -161,74 +125,62 @@ export function AddBookmarkDialog() {
                 <FormItem>
                   <FormLabel>Title</FormLabel>
                   <FormControl>
-                    <Input placeholder="Bookmark Title" {...field} />
+                    <Input placeholder="Page title" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="category"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {CATEGORIES.map(cat => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="tags"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tags (comma separated)</FormLabel>
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
-                      <Input placeholder="tech, news, logic" {...field} />
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                    <SelectContent>
+                      {STATUS_OPTIONS.map(status => (
+                        <SelectItem key={status} value={status}>{status}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="tags"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tags (comma separated)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="work, research, hobby" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Short Description</FormLabel>
+                  <FormLabel>Description</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Quick notes about this link..." {...field} />
+                    <Textarea placeholder="Notes..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            {summary && (
-              <div className="rounded-md border bg-muted/50 p-3">
-                <p className="text-xs font-semibold text-primary mb-1 flex items-center gap-1">
-                  <Sparkles className="h-3 w-3" /> AI Summary
-                </p>
-                <p className="text-sm italic text-muted-foreground">{summary}</p>
-              </div>
-            )}
             <DialogFooter>
-              <Button type="submit" disabled={isSummarizing} className="w-full">
-                {isSummarizing ? "Summarizing..." : "Save Bookmark"}
-              </Button>
+              <Button type="submit" className="w-full">Save Bookmark</Button>
             </DialogFooter>
           </form>
         </Form>

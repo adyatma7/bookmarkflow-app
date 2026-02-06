@@ -1,9 +1,12 @@
+
 "use client"
 
-import { ExternalLink, Trash2, Tag, Calendar, Sparkles } from "lucide-react"
-import { deleteDoc, doc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import type { Bookmark } from "@/types/bookmark"
+import * as React from "react"
+import { ExternalLink, Trash2, Tag, Clock } from "lucide-react"
+import { doc, serverTimestamp } from "firebase/firestore"
+import { useFirestore } from "@/firebase"
+import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import type { Bookmark, BookmarkStatus } from "@/types/bookmark"
 import { format } from "date-fns"
 
 import {
@@ -16,75 +19,120 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { STATUS_OPTIONS } from "@/types/bookmark"
 
 interface BookmarkCardProps {
   bookmark: Bookmark
 }
 
+const DEMO_USER_ID = "demo-user"
+
 export function BookmarkCard({ bookmark }: BookmarkCardProps) {
-  const handleDelete = async () => {
-    try {
-      await deleteDoc(doc(db, "bookmarks", bookmark.id))
-    } catch (error) {
-      console.error("Error deleting bookmark:", error)
+  const db = useFirestore()
+  const bookmarkRef = db ? doc(db, "users", DEMO_USER_ID, "bookmarks", bookmark.id) : null
+
+  const handleDelete = () => {
+    if (bookmarkRef) {
+      deleteDocumentNonBlocking(bookmarkRef)
     }
   }
 
+  const handleStatusChange = (newStatus: BookmarkStatus) => {
+    if (bookmarkRef) {
+      updateDocumentNonBlocking(bookmarkRef, {
+        status: newStatus,
+        updatedAt: serverTimestamp(),
+      })
+    }
+  }
+
+  const formattedDate = React.useMemo(() => {
+    try {
+      if (!bookmark.createdAt) return ""
+      // Handle both Firestore Timestamp and Date object
+      const date = (bookmark.createdAt as any).toDate ? (bookmark.createdAt as any).toDate() : new Date(bookmark.createdAt as any)
+      return format(date, "MMM d, yyyy")
+    } catch (e) {
+      return "Recently"
+    }
+  }, [bookmark.createdAt])
+
   return (
-    <Card className="group relative flex flex-col h-full hover:shadow-lg transition-all duration-300 border-primary/10 hover:border-primary/30 bg-white">
-      <CardHeader className="pb-2">
-        <div className="flex justify-between items-start">
-          <Badge variant="secondary" className="mb-2 bg-secondary text-secondary-foreground">
-            {bookmark.category}
-          </Badge>
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={handleDelete}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-        <CardTitle className="font-headline text-xl line-clamp-2 leading-tight">
-          {bookmark.title}
-        </CardTitle>
-        <CardDescription className="text-xs flex items-center gap-1 text-muted-foreground">
-          <Calendar className="h-3 w-3" /> {format(bookmark.createdAt, "MMM d, yyyy")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex-grow space-y-3 pb-2">
-        {bookmark.description && (
-          <p className="text-sm text-foreground/80 line-clamp-3">
-            {bookmark.description}
-          </p>
-        )}
-        {bookmark.summary && (
-          <div className="mt-3 rounded-lg border bg-background/50 p-3 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-1">
-              <Sparkles className="h-3 w-3 text-primary/30" />
+    <Card className="group border-primary/10 hover:border-primary/30 transition-all bg-white shadow-sm overflow-hidden">
+      <div className="flex flex-col sm:flex-row">
+        <div className="flex-1 p-5">
+          <div className="flex items-start justify-between mb-2">
+            <div className="flex flex-wrap gap-2 items-center">
+              <Badge 
+                variant={bookmark.status === 'done' ? 'secondary' : 'default'}
+                className="capitalize"
+              >
+                {bookmark.status}
+              </Badge>
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <Clock className="h-3 w-3" /> {formattedDate}
+              </span>
             </div>
-            <p className="text-xs font-medium text-primary mb-1">Gemini Summary</p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {bookmark.summary}
+            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={handleDelete}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <CardTitle className="font-headline text-lg mb-1 leading-tight hover:text-primary transition-colors">
+            <a href={bookmark.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+              {bookmark.title}
+              <ExternalLink className="h-3 w-3 inline opacity-50" />
+            </a>
+          </CardTitle>
+
+          {bookmark.description && (
+            <p className="text-sm text-muted-foreground line-clamp-2 mt-2">
+              {bookmark.description}
             </p>
+          )}
+
+          {bookmark.tags && bookmark.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-3">
+              {bookmark.tags.map(tag => (
+                <div key={tag} className="flex items-center gap-1 text-[10px] bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
+                  <Tag className="h-2 w-2" />
+                  {tag}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="border-t sm:border-t-0 sm:border-l p-4 sm:w-48 bg-muted/20 flex flex-row sm:flex-col items-center justify-between gap-4">
+          <div className="w-full">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 font-semibold">Change Status</p>
+            <Select value={bookmark.status} onValueChange={(v) => handleStatusChange(v as BookmarkStatus)}>
+              <SelectTrigger className="h-8 text-xs bg-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map(status => (
+                  <SelectItem key={status} value={status} className="text-xs">{status}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
-        {bookmark.tags && bookmark.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-2">
-            {bookmark.tags.map(tag => (
-              <div key={tag} className="flex items-center gap-1 text-[10px] bg-muted px-2 py-0.5 rounded-full text-muted-foreground">
-                <Tag className="h-2 w-2" />
-                {tag}
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-      <CardFooter className="pt-0">
-        <Button variant="outline" className="w-full mt-2 group-hover:bg-primary group-hover:text-primary-foreground transition-colors" asChild>
-          <a href={bookmark.url} target="_blank" rel="noopener noreferrer">
-            Visit Site <ExternalLink className="ml-2 h-3 w-3" />
-          </a>
-        </Button>
-      </CardFooter>
+          <Button variant="outline" size="sm" className="w-full text-xs h-8" asChild>
+            <a href={bookmark.url} target="_blank" rel="noopener noreferrer">
+              Open Link
+            </a>
+          </Button>
+        </div>
+      </div>
     </Card>
   )
 }

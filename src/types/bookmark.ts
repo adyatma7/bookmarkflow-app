@@ -1,14 +1,18 @@
-export type Category = 'General' | 'Work' | 'Tech' | 'Design' | 'Learning' | 'Entertainment' | 'Finance';
+
+import { Timestamp } from "firebase/firestore";
+
+export type BookmarkStatus = 'to-read' | 'reading' | 'done';
 
 export interface Bookmark {
   id: string;
   url: string;
   title: string;
   description: string;
-  summary: string;
-  category: Category;
+  status: BookmarkStatus;
   tags: string[];
-  createdAt: number;
+  aiSummary: null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
-export const CATEGORIES: Category[] = ['General', 'Work', 'Tech', 'Design', 'Learning', 'Entertainment', 'Finance'];
+export const STATUS_OPTIONS: BookmarkStatus[] = ['to-read', 'reading', 'done'];
