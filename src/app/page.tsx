@@ -1,8 +1,7 @@
-
 "use client"
 
 import * as React from "react"
-import { BookmarkIcon, Loader2, Search } from "lucide-react"
+import { BookmarkIcon, Loader2, Search, LayoutList, LayoutGrid } from "lucide-react"
 import { collection, query, orderBy } from "firebase/firestore"
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
 import type { Bookmark } from "@/types/bookmark"
@@ -10,12 +9,15 @@ import type { Bookmark } from "@/types/bookmark"
 import { Input } from "@/components/ui/input"
 import { AddBookmarkDialog } from "@/components/add-bookmark-dialog"
 import { BookmarkCard } from "@/components/bookmark-card"
+import { KanbanBoard } from "@/components/kanban-board"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const DEMO_USER_ID = "demo-user"
 
 export default function Home() {
   const db = useFirestore()
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [view, setView] = React.useState<"list" | "kanban">("list")
 
   const bookmarksQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -39,7 +41,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="bg-primary p-2 rounded-xl">
               <BookmarkIcon className="h-6 w-6 text-primary-foreground" />
@@ -48,19 +50,35 @@ export default function Home() {
               Bookmark<span className="text-accent">Flow</span>
             </h1>
           </div>
-          <AddBookmarkDialog />
+          <div className="flex items-center gap-3">
+            <AddBookmarkDialog />
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-8">
-        <div className="relative mb-8">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            placeholder="Search bookmarks..." 
-            className="pl-10 bg-white border-primary/20"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
+        <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
+          <div className="relative flex-1 w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search bookmarks..." 
+              className="pl-10 bg-white border-primary/20"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <Tabs value={view} onValueChange={(v) => setView(v as "list" | "kanban")} className="w-full md:w-auto">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="list" className="flex items-center gap-2">
+                <LayoutList className="h-4 w-4" />
+                List
+              </TabsTrigger>
+              <TabsTrigger value="kanban" className="flex items-center gap-2">
+                <LayoutGrid className="h-4 w-4" />
+                Kanban
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
         {isLoading ? (
@@ -69,11 +87,17 @@ export default function Home() {
             <p className="text-muted-foreground">Loading bookmarks...</p>
           </div>
         ) : filteredBookmarks.length > 0 ? (
-          <div className="flex flex-col gap-4">
-            {filteredBookmarks.map((bookmark) => (
-              <BookmarkCard key={bookmark.id} bookmark={bookmark} />
-            ))}
-          </div>
+          <>
+            {view === "list" ? (
+              <div className="flex flex-col gap-4">
+                {filteredBookmarks.map((bookmark) => (
+                  <BookmarkCard key={bookmark.id} bookmark={bookmark} />
+                ))}
+              </div>
+            ) : (
+              <KanbanBoard bookmarks={filteredBookmarks} />
+            )}
+          </>
         ) : (
           <div className="text-center py-24 bg-white rounded-2xl border-2 border-dashed border-primary/10">
             <h3 className="text-xl font-headline font-semibold text-primary mb-2">No bookmarks found</h3>

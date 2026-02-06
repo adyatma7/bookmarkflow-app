@@ -1,0 +1,83 @@
+"use client"
+
+import * as React from "react"
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import type { Bookmark } from "@/types/bookmark"
+import { ExternalLink, Tag } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+interface KanbanItemProps {
+  bookmark: Bookmark
+  isOverlay?: boolean
+}
+
+export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: bookmark.id,
+  })
+
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={cn(
+        "bg-white border rounded-lg p-3 shadow-sm cursor-grab active:cursor-grabbing hover:border-primary/30 transition-colors group",
+        isDragging && "opacity-30",
+        isOverlay && "shadow-xl border-primary/50 rotate-2 scale-105 cursor-grabbing"
+      )}
+    >
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <h4 className="font-semibold text-sm leading-tight text-foreground group-hover:text-primary transition-colors">
+          {bookmark.title}
+        </h4>
+        <a 
+          href={bookmark.url} 
+          target="_blank" 
+          rel="noopener noreferrer"
+          className="text-muted-foreground hover:text-primary p-0.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+
+      {bookmark.description && (
+        <p className="text-xs text-muted-foreground line-clamp-2 mt-1 mb-2">
+          {bookmark.description}
+        </p>
+      )}
+
+      {bookmark.tags && bookmark.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {bookmark.tags.slice(0, 3).map((tag) => (
+            <div
+              key={tag}
+              className="flex items-center gap-1 text-[9px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground"
+            >
+              <Tag className="h-2 w-2" />
+              {tag}
+            </div>
+          ))}
+          {bookmark.tags.length > 3 && (
+            <span className="text-[9px] text-muted-foreground">+{bookmark.tags.length - 3}</span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
