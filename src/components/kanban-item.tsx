@@ -1,12 +1,17 @@
-
 "use client"
 
 import * as React from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import type { Bookmark } from "@/types/bookmark"
-import { ExternalLink, Tag, Sparkles, Loader2, BookOpen } from "lucide-react"
-import { cn, getReadLength } from "@/lib/utils"
+import { ExternalLink, Tag, Loader2, BookOpen } from "lucide-react"
+import { cn } from "@/lib/utils"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface KanbanItemProps {
   bookmark: Bookmark
@@ -30,12 +35,6 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
     transition,
   }
 
-  // Fallback calculation for older bookmarks missing the field in database
-  const displayReadLength = React.useMemo(() => {
-    if (bookmark.readLength) return bookmark.readLength
-    return getReadLength(bookmark.description || bookmark.title)
-  }, [bookmark.readLength, bookmark.description, bookmark.title])
-
   return (
     <div
       ref={setNodeRef}
@@ -49,10 +48,20 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
       )}
     >
       <div className="flex items-center justify-between gap-1 mb-2">
-        <div className="flex items-center gap-1.5 text-[9px] bg-muted/40 px-1.5 py-0.5 rounded text-muted-foreground font-medium">
-          <BookOpen className="h-2.5 w-2.5" />
-          {displayReadLength}
-        </div>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="flex items-center gap-1.5 text-[9px] bg-muted/40 px-1.5 py-0.5 rounded text-muted-foreground font-medium cursor-help">
+                <BookOpen className="h-2.5 w-2.5" />
+                {bookmark.readLength || 'Short'}
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p className="text-[10px]">Estimated reading length based on saved notes</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+
         <a 
           href={bookmark.url} 
           target="_blank" 

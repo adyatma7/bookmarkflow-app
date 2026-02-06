@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Bookmark": {
@@ -18,6 +17,7 @@
           "type": "string",
           "enum": ["Short", "Medium", "Long"]
         },
+        "wordCount": { "type": "number" },
         "tags": {
           "type": "array",
           "items": { "type": "string" }
@@ -26,7 +26,7 @@
         "createdAt": { "type": "object", "description": "Firestore Timestamp" },
         "updatedAt": { "type": "object", "description": "Firestore Timestamp" }
       },
-      "required": ["url", "title", "status", "readLength", "createdAt", "updatedAt"]
+      "required": ["url", "title", "status", "readLength", "wordCount", "createdAt", "updatedAt"]
     }
   },
   "auth": {

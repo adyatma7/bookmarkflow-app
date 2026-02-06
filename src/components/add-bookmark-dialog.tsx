@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -9,9 +8,9 @@ import * as z from "zod"
 import { collection, serverTimestamp, doc } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
-import { STATUS_OPTIONS, type ReadLength } from "@/types/bookmark"
+import { STATUS_OPTIONS } from "@/types/bookmark"
 import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
-import { getReadLength } from "@/lib/utils"
+import { getReadLengthInfo } from "@/lib/read-length"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -77,15 +76,16 @@ export function AddBookmarkDialog() {
     
     // Determine source text for read length (Priority: description > title)
     const sourceText = values.description || values.title
-    const readLength = getReadLength(sourceText)
+    const { readLength, wordCount } = getReadLengthInfo(sourceText)
 
-    // 1. Add the document synchronously with calculated readLength
+    // 1. Add the document synchronously with calculated readLength and wordCount
     const docPromise = addDocumentNonBlocking(colRef, {
       url: values.url,
       title: values.title,
       description: values.description || "",
       status: values.status,
       readLength,
+      wordCount,
       tags: tagsArray,
       aiSummary: null,
       userId: DEMO_USER_ID,

@@ -4,10 +4,10 @@ import * as React from "react"
 import { BookmarkIcon, Loader2, Search, LayoutList, LayoutGrid, Database, Sparkles } from "lucide-react"
 import { collection, query, orderBy, serverTimestamp } from "firebase/firestore"
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
-import type { Bookmark, ReadLength } from "@/types/bookmark"
+import type { Bookmark } from "@/types/bookmark"
 import { SAMPLE_BOOKMARKS } from "@/lib/sample-data"
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
-import { getReadLength } from "@/lib/utils"
+import { getReadLengthInfo } from "@/lib/read-length"
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -46,9 +46,11 @@ export default function Home() {
     if (!db) return;
     const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks");
     SAMPLE_BOOKMARKS.forEach((sample) => {
+      const { readLength, wordCount } = getReadLengthInfo(sample.description || sample.title);
       addDocumentNonBlocking(colRef, {
         ...sample,
-        readLength: getReadLength(sample.description || sample.title),
+        readLength,
+        wordCount,
         userId: DEMO_USER_ID,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
