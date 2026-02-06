@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE PHILOSOPHY
+     * This ruleset implements a demo-centric authorization model. Since the application explicitly
+     * bypasses Firebase Authentication in favor of a hardcoded "demo-user" identity, security is
+     * enforced by strictly scoping all operations to the /users/demo-user path hierarchy.
+     *
+     * DATA STRUCTURE
+     * - /users/{userId}: Root document for the demo user.
+     * - /users/{userId}/bookmarks/{bookmarkId}: Sub-collection containing user-specific bookmarks.
+     *
+     * KEY SECURITY DECISIONS
+     * - Identity Verification: Instead of request.auth, we validate that the {userId} path parameter 
+     *   matches the constant 'demo-user'.
+     * - Path-Based Ownership: Users can only read or write to paths where the userId is 'demo-user'.
+     * - Relational Integrity: On bookmark creation, the rules ensure the internal 'userId' field 
+     *   matches the path to maintain data consistency.
+     * - Protective Defaults: All write operations require existence checks (resource != null) and
+     *   prevent the mutation of core ownership fields.
+     */
+
+    // --- Helper Functions ---
+
+    /**
+     * @description Determines if the request is targeting the permitted demo user account.
+     * @param userId The UID from the document path.
+     */
+    function isDemoUser(userId) {
+      return userId == 'demo-user';
+    }
+
+    /**
+     * @description Combines identity check with existence check for updates and deletes.
+     * @param userId The UID from the document path.
+     */
+    function isExistingDemoUser(userId) {
+      return isDemoUser(userId) && resource != null;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Security rules for the User profile document.
+     * @path /users/{userId}
+     * @allow (get) Requesting the profile for 'demo-user'.
+     * @deny (create) Attempting to create a user profile with an ID other than 'demo-user'.
+     * @principle Restricts access to a single hardcoded demo identity.
+     */
+    match /users/{userId} {
+      allow get, list: if isDemoUser(userId);
+      allow create: if isDemoUser(userId);
+      allow update, delete: if isExistingDemoUser(userId);
+    }
+
+    /**
+     * @description Security rules for Bookmarks within the demo user's scope.
+     * @path /users/{userId}/bookmarks/{bookmarkId}
+     * @allow (create) Adding a bookmark where userId field matches the 'demo-user' path.
+     * @deny (update) Attempting to change the 'userId' field of an existing bookmark.
+     * @principle Enforces path-based ownership and relational integrity for sub-collections.
+     */
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get, list: if isDemoUser(userId);
+      
+      allow create: if isDemoUser(userId) 
+        && request.resource.data.userId == userId;
+      
+      allow update: if isExistingDemoUser(userId) 
+        && request.resource.data.userId == resource.data.userId;
+      
+      allow delete: if isExistingDemoUser(userId);
+    }
+
+    // --- Global Deny ---
+    // Explicitly deny any access to paths not defined above.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+/**
+ * PROTOTYPING MODE NOTICE:
+ * These rules prioritize authorization (who can access what) over data validation (the shape of the data).
+ * Schema-specific checks (e.g., checking if 'url' is a string) are omitted to allow for rapid frontend 
+ * iteration without requiring constant rules updates.
+ */
