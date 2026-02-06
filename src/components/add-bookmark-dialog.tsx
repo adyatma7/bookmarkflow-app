@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -11,6 +10,7 @@ import { useFirestore } from "@/firebase"
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
 import { STATUS_OPTIONS, type ReadLength } from "@/types/bookmark"
 import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
+import { getReadLength } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -64,13 +64,6 @@ export function AddBookmarkDialog() {
       tags: "",
     },
   })
-
-  const getReadLength = (text: string): ReadLength => {
-    const wordCount = text.trim().split(/\s+/).filter(Boolean).length
-    if (wordCount < 200) return "Short"
-    if (wordCount <= 600) return "Medium"
-    return "Long"
-  }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!db) return;

@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -8,6 +7,7 @@ import { useFirestore } from "@/firebase"
 import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
 import type { Bookmark, BookmarkStatus } from "@/types/bookmark"
 import { format } from "date-fns"
+import { getReadLength } from "@/lib/utils"
 
 import {
   Card,
@@ -64,6 +64,12 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
     }
   }, [bookmark.createdAt])
 
+  // Fallback calculation for older bookmarks missing the field
+  const displayReadLength = React.useMemo(() => {
+    if (bookmark.readLength) return bookmark.readLength
+    return getReadLength(bookmark.description || bookmark.title)
+  }, [bookmark.readLength, bookmark.description, bookmark.title])
+
   return (
     <Card className="group border-primary/10 hover:border-primary/30 transition-all bg-white shadow-sm overflow-hidden">
       <div className="flex flex-col sm:flex-row">
@@ -76,12 +82,10 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
               >
                 {bookmark.status}
               </Badge>
-              {bookmark.readLength && (
-                <Badge variant="outline" className="flex items-center gap-1 bg-muted/30 text-muted-foreground font-normal border-none">
-                  <BookOpen className="h-3 w-3" />
-                  {bookmark.readLength} Read
-                </Badge>
-              )}
+              <Badge variant="outline" className="flex items-center gap-1 bg-muted/30 text-muted-foreground font-normal border-none">
+                <BookOpen className="h-3 w-3" />
+                {displayReadLength} Read
+              </Badge>
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" /> {formattedDate}
               </span>

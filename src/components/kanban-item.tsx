@@ -1,12 +1,11 @@
-
 "use client"
 
 import * as React from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import type { Bookmark } from "@/types/bookmark"
-import { ExternalLink, Tag, Sparkles, Loader2 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { ExternalLink, Tag, Sparkles, Loader2, BookOpen } from "lucide-react"
+import { cn, getReadLength } from "@/lib/utils"
 
 interface KanbanItemProps {
   bookmark: Bookmark
@@ -30,6 +29,12 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
     transition,
   }
 
+  // Fallback calculation for older bookmarks missing the field
+  const displayReadLength = React.useMemo(() => {
+    if (bookmark.readLength) return bookmark.readLength
+    return getReadLength(bookmark.description || bookmark.title)
+  }, [bookmark.readLength, bookmark.description, bookmark.title])
+
   return (
     <div
       ref={setNodeRef}
@@ -42,10 +47,11 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
         isOverlay && "shadow-xl border-primary/50 rotate-2 scale-105 cursor-grabbing"
       )}
     >
-      <div className="flex items-start justify-between gap-2 mb-1">
-        <h4 className="font-semibold text-sm leading-tight text-foreground group-hover:text-primary transition-colors">
-          {bookmark.title}
-        </h4>
+      <div className="flex items-center justify-between gap-1 mb-2">
+        <div className="flex items-center gap-1.5 text-[9px] bg-muted/40 px-1.5 py-0.5 rounded text-muted-foreground font-medium">
+          <BookOpen className="h-2.5 w-2.5" />
+          {displayReadLength}
+        </div>
         <a 
           href={bookmark.url} 
           target="_blank" 
@@ -53,8 +59,14 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
           className="text-muted-foreground hover:text-primary p-0.5"
           onClick={(e) => e.stopPropagation()}
         >
-          <ExternalLink className="h-3 w-3" />
+          <ExternalLink className="h-2.5 w-2.5" />
         </a>
+      </div>
+
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <h4 className="font-semibold text-sm leading-tight text-foreground group-hover:text-primary transition-colors">
+          {bookmark.title}
+        </h4>
       </div>
 
       {!bookmark.aiSummary ? (

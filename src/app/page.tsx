@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -8,6 +7,7 @@ import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
 import type { Bookmark, ReadLength } from "@/types/bookmark"
 import { SAMPLE_BOOKMARKS } from "@/lib/sample-data"
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { getReadLength } from "@/lib/utils"
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -41,13 +41,6 @@ export default function Home() {
       b.tags?.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
     );
   }, [bookmarks, searchQuery]);
-
-  const getReadLength = (text: string): ReadLength => {
-    const wordCount = text.trim().split(/\s+/).filter(Boolean).length
-    if (wordCount < 200) return "Short"
-    if (wordCount <= 600) return "Medium"
-    return "Long"
-  }
 
   const handleAddSamples = () => {
     if (!db) return;
