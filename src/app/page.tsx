@@ -1,12 +1,16 @@
+
 "use client"
 
 import * as React from "react"
-import { BookmarkIcon, Loader2, Search, LayoutList, LayoutGrid } from "lucide-react"
-import { collection, query, orderBy } from "firebase/firestore"
+import { BookmarkIcon, Loader2, Search, LayoutList, LayoutGrid, Database, Sparkles } from "lucide-react"
+import { collection, query, orderBy, serverTimestamp } from "firebase/firestore"
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
 import type { Bookmark } from "@/types/bookmark"
+import { SAMPLE_BOOKMARKS } from "@/lib/sample-data"
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
 
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import { AddBookmarkDialog } from "@/components/add-bookmark-dialog"
 import { BookmarkCard } from "@/components/bookmark-card"
 import { KanbanBoard } from "@/components/kanban-board"
@@ -38,6 +42,19 @@ export default function Home() {
     );
   }, [bookmarks, searchQuery]);
 
+  const handleAddSamples = () => {
+    if (!db) return;
+    const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks");
+    SAMPLE_BOOKMARKS.forEach((sample) => {
+      addDocumentNonBlocking(colRef, {
+        ...sample,
+        userId: DEMO_USER_ID,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-6 py-4">
@@ -51,6 +68,10 @@ export default function Home() {
             </h1>
           </div>
           <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" onClick={handleAddSamples} className="hidden sm:flex items-center gap-2 text-muted-foreground hover:text-primary">
+              <Database className="h-4 w-4" />
+              Add Samples
+            </Button>
             <AddBookmarkDialog />
           </div>
         </div>
@@ -99,12 +120,21 @@ export default function Home() {
             )}
           </>
         ) : (
-          <div className="text-center py-24 bg-white rounded-2xl border-2 border-dashed border-primary/10">
+          <div className="text-center py-24 bg-white rounded-2xl border-2 border-dashed border-primary/10 flex flex-col items-center">
+            <div className="bg-primary/5 p-4 rounded-full mb-4">
+              <Sparkles className="h-8 w-8 text-primary/40" />
+            </div>
             <h3 className="text-xl font-headline font-semibold text-primary mb-2">No bookmarks found</h3>
-            <p className="text-muted-foreground max-w-xs mx-auto mb-6">
-              Start by adding your first bookmark to your collection.
+            <p className="text-muted-foreground max-w-xs mx-auto mb-8">
+              Start by adding your first bookmark or load some sample data to see BookmarkFlow in action.
             </p>
-            <AddBookmarkDialog />
+            <div className="flex flex-col sm:flex-row gap-3">
+              <AddBookmarkDialog />
+              <Button variant="outline" onClick={handleAddSamples} className="flex items-center gap-2">
+                <Database className="h-4 w-4" />
+                Add Sample Data
+              </Button>
+            </div>
           </div>
         )}
       </main>

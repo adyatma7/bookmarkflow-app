@@ -3,7 +3,8 @@
 
 import * as React from "react"
 import { Plus } from "lucide-react"
-import { useForm } from "react-hook-form"
+import { useForm } from "react-form"
+import { useForm as useHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { collection, serverTimestamp, doc } from "firebase/firestore"
@@ -54,7 +55,7 @@ export function AddBookmarkDialog() {
   const [open, setOpen] = React.useState(false)
   const db = useFirestore()
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useHookForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       url: "",
@@ -82,6 +83,7 @@ export function AddBookmarkDialog() {
       status: values.status,
       tags: tagsArray,
       aiSummary: null,
+      userId: DEMO_USER_ID,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
