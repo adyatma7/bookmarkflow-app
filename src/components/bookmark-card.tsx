@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -27,7 +28,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { STATUS_OPTIONS } from "@/types/bookmark"
-import { Separator } from "@/components/ui/separator"
 
 interface BookmarkCardProps {
   bookmark: Bookmark
@@ -64,7 +64,7 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
     }
   }, [bookmark.createdAt])
 
-  // Fallback calculation for older bookmarks missing the field
+  // Fallback calculation for older bookmarks missing the field in database
   const displayReadLength = React.useMemo(() => {
     if (bookmark.readLength) return bookmark.readLength
     return getReadLength(bookmark.description || bookmark.title)

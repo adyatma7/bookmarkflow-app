@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -29,7 +30,7 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
     transition,
   }
 
-  // Fallback calculation for older bookmarks missing the field
+  // Fallback calculation for older bookmarks missing the field in database
   const displayReadLength = React.useMemo(() => {
     if (bookmark.readLength) return bookmark.readLength
     return getReadLength(bookmark.description || bookmark.title)
