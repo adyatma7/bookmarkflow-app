@@ -1,8 +1,7 @@
-
 "use client"
 
 import * as React from "react"
-import { ExternalLink, Trash2, Tag, Clock, Sparkles, Loader2 } from "lucide-react"
+import { ExternalLink, Trash2, Tag, Clock, Sparkles, Loader2, BookOpen } from "lucide-react"
 import { doc, serverTimestamp } from "firebase/firestore"
 import { useFirestore } from "@/firebase"
 import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
@@ -64,9 +63,25 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
     }
   }, [bookmark.createdAt])
 
+  const readLength = React.useMemo(() => {
+    let text = ""
+    if (bookmark.aiSummary) {
+      text = `${bookmark.aiSummary.shortSummary} ${bookmark.aiSummary.bulletPoints.join(" ")}`
+    } else {
+      text = bookmark.description || ""
+    }
+
+    const wordCount = text.trim().split(/\s+/).filter(Boolean).length
+    
+    if (wordCount === 0) return null
+    if (wordCount < 200) return "Short read"
+    if (wordCount <= 600) return "Medium read"
+    return "Long read"
+  }, [bookmark.aiSummary, bookmark.description])
+
   return (
     <Card className="group border-primary/10 hover:border-primary/30 transition-all bg-white shadow-sm overflow-hidden">
-      <div className="flex flex-col sm:row">
+      <div className="flex flex-col sm:flex-row">
         <div className="flex-1 p-5">
           <div className="flex items-start justify-between mb-2">
             <div className="flex flex-wrap gap-2 items-center">
@@ -76,6 +91,12 @@ export function BookmarkCard({ bookmark }: BookmarkCardProps) {
               >
                 {bookmark.status}
               </Badge>
+              {readLength && (
+                <Badge variant="outline" className="flex items-center gap-1 bg-muted/30 text-muted-foreground font-normal border-none">
+                  <BookOpen className="h-3 w-3" />
+                  {readLength}
+                </Badge>
+              )}
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" /> {formattedDate}
               </span>
