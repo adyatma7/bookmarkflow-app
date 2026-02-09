@@ -24,6 +24,18 @@ BookmarkFlow is a modern, real-time web application for managing reading lists w
 - **Search & Filter**: Search through titles, descriptions, and AI-generated tags instantly.
 - **Sorted Views**: Column-specific sorting (Newest, Oldest, A-Z).
 
+## 📊 Current Project Status
+
+| Feature | Status | Description |
+| :--- | :--- | :--- |
+| **Firestore CRUD** | ✅ Complete | Full persistence for bookmarks under `users/demo-user/bookmarks`. |
+| **AI Summarization** | ✅ Complete | Gemini-powered insights generated asynchronously on bookmark save. |
+| **Kanban Board** | ✅ Complete | Drag-and-drop workflow with real-time status updates via `@dnd-kit`. |
+| **Reading Length** | ✅ Complete | Custom text sanitizer and word-count estimator persisted in database. |
+| **Search/Filter** | ✅ Complete | Client-side fuzzy search and column-level sorting implemented. |
+| **Demo Mode** | ✅ Active | Hardcoded `demo-user` identity for rapid prototyping without Auth overhead. |
+| **Sample Data** | ✅ Available | One-click population of high-quality test data (Short/Medium/Long reads). |
+
 ## 🛠 Tech Stack
 - **Framework**: Next.js 15 (App Router)
 - **Database**: Firebase Firestore
@@ -33,6 +45,6 @@ BookmarkFlow is a modern, real-time web application for managing reading lists w
 - **Icons**: Lucide React
 
 ## 💡 Developer Context
-- **Identity**: The app currently uses a hardcoded `demo-user` context for rapid prototyping without Auth overhead.
+- **Identity**: The app currently uses a hardcoded `demo-user` context.
+- **Security Rules**: Rules are configured to strictly scope operations to the `demo-user` path.
 - **Data Model**: Bookmarks are stored at `users/demo-user/bookmarks/{bookmarkId}`.
-- **Sample Data**: Use the "Add Samples" button in the header to populate the dashboard with pre-filled bookmarks for testing.
