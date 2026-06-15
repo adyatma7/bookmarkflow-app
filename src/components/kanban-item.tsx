@@ -4,7 +4,7 @@ import * as React from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import type { Bookmark } from "@/types/bookmark"
-import { ExternalLink, Tag, Loader2, BookOpen } from "lucide-react"
+import { ExternalLink, Tag, BookOpen } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
@@ -42,7 +42,7 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
       {...attributes}
       {...listeners}
       className={cn(
-        "bg-white border rounded-lg p-3 shadow-sm cursor-grab active:cursor-grabbing hover:border-primary/30 transition-colors group",
+        "bg-card border p-3 shadow-sm cursor-grab active:cursor-grabbing hover:border-primary/30 transition-colors group",
         isDragging && "opacity-30",
         isOverlay && "shadow-xl border-primary/50 rotate-2 scale-105 cursor-grabbing"
       )}
@@ -51,9 +51,9 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="flex items-center gap-1.5 text-[9px] bg-muted/40 px-1.5 py-0.5 rounded text-muted-foreground font-medium cursor-help">
+              <div className="flex items-center gap-1.5 text-[9px] bg-muted/40 px-1.5 py-0.5 text-muted-foreground font-medium cursor-help">
                 <BookOpen className="h-2.5 w-2.5" />
-                {bookmark.readLength || 'Short'}
+                {bookmark.readLength || '< 1 min'}
               </div>
             </TooltipTrigger>
             <TooltipContent>
@@ -62,15 +62,28 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
           </Tooltip>
         </TooltipProvider>
 
-        <a 
-          href={bookmark.url} 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-primary p-0.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <ExternalLink className="h-2.5 w-2.5" />
-        </a>
+        <div className="flex items-center gap-1">
+          <a
+            href={`/read/${bookmark.id}`}
+            className="text-muted-foreground hover:text-primary p-0.5"
+            onClick={(e) => e.stopPropagation()}
+            title="Read Document"
+          >
+            <BookOpen className="h-2.5 w-2.5" />
+          </a>
+          {bookmark.url ? (
+            <a
+              href={bookmark.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-muted-foreground hover:text-primary p-0.5"
+              onClick={(e) => e.stopPropagation()}
+              title="Open External Link"
+            >
+              <ExternalLink className="h-2.5 w-2.5" />
+            </a>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex items-start justify-between gap-2 mb-1">
@@ -80,10 +93,9 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
       </div>
 
       {!bookmark.aiSummary ? (
-        <div className="flex items-center gap-1 text-[9px] text-muted-foreground italic mb-2">
-          <Loader2 className="h-2.5 w-2.5 animate-spin" />
-          Analyzing...
-        </div>
+        <p className="text-[9px] text-muted-foreground italic mb-2">
+          No summary
+        </p>
       ) : (
         <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1 mb-2 italic">
           {bookmark.aiSummary.shortSummary}
@@ -95,7 +107,7 @@ export function KanbanItem({ bookmark, isOverlay }: KanbanItemProps) {
           {bookmark.tags.slice(0, 3).map((tag) => (
             <div
               key={tag}
-              className="flex items-center gap-1 text-[9px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground"
+              className="flex items-center gap-1 text-[9px] bg-muted px-1.5 py-0.5 text-muted-foreground"
             >
               <Tag className="h-2 w-2" />
               {tag}

@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Bookmark {
+  id            String   @id @default(uuid())
+  url           String?
+  title         String
+  description   String   @default("")
+  raw_text      String   @default("")
+  ai_summary    String   @default("")
+  ai_tags       String   @default("")
+  kanban_status String   @default("to-read")
+  created_at    DateTime @default(now())
+}

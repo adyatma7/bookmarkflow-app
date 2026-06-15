@@ -5,12 +5,9 @@ import { Plus } from "lucide-react"
 import { useForm as useHookForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { collection, serverTimestamp, doc } from "firebase/firestore"
-import { useFirestore } from "@/firebase"
-import { addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
-import { STATUS_OPTIONS } from "@/types/bookmark"
-import { summarizeBookmark } from "@/ai/flows/auto-summarize-bookmark"
-import { getReadLengthInfo } from "@/lib/read-length"
+import { STATUS_OPTIONS, type Bookmark, type BookmarkStatus } from "@/types/bookmark"
+import { submitBookmarkFiles, submitBookmarkUrl } from "@/actions/bookmarks"
+import { useToast } from "@/hooks/use-toast"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -41,77 +38,94 @@ import {
 } from "@/components/ui/select"
 
 const formSchema = z.object({
-  url: z.string().url("Please enter a valid URL"),
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
+  url: z.string().optional(),
   status: z.enum(["to-read", "reading", "done"]),
+  description: z.string().optional(),
   tags: z.string().optional(),
 })
 
-const DEMO_USER_ID = "demo-user"
+interface AddBookmarkDialogProps {
+  onAdd?: (bookmark: Bookmark) => void
+}
 
-export function AddBookmarkDialog() {
+export function AddBookmarkDialog({ onAdd }: AddBookmarkDialogProps) {
   const [open, setOpen] = React.useState(false)
-  const db = useFirestore()
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [files, setFiles] = React.useState<File[]>([])
+  const { toast } = useToast()
 
   const form = useHookForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       url: "",
-      title: "",
-      description: "",
       status: "to-read",
+      description: "",
       tags: "",
     },
   })
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!db) return;
-
-    const tagsArray = values.tags 
-      ? values.tags.split(",").map(tag => tag.trim()).filter(Boolean) 
+    const tags = values.tags
+      ? values.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
       : []
 
-    const colRef = collection(db, "users", DEMO_USER_ID, "bookmarks")
-    
-    // Determine source text for read length (Priority: description > title)
-    const sourceText = values.description || values.title
-    const { readLength, wordCount } = getReadLengthInfo(sourceText)
+    const url = values.url?.trim() ?? ""
 
-    // 1. Add the document synchronously with calculated readLength and wordCount
-    const docPromise = addDocumentNonBlocking(colRef, {
-      url: values.url,
-      title: values.title,
-      description: values.description || "",
-      status: values.status,
-      readLength,
-      wordCount,
-      tags: tagsArray,
-      aiSummary: null,
-      userId: DEMO_USER_ID,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    })
+    if (!url && files.length === 0) {
+      toast({
+        title: "Nothing to save",
+        description: "Enter a URL or upload a PDF/image.",
+        variant: "destructive",
+      })
+      return
+    }
 
-    setOpen(false)
-    form.reset()
+    setIsSubmitting(true)
 
-    // 2. Trigger AI processing asynchronously
-    const docRef = await docPromise
-    if (docRef) {
-      summarizeBookmark({ url: values.url }).then((result) => {
-        if (result) {
-          const combinedTags = Array.from(new Set([...tagsArray, ...result.tags]))
-          updateDocumentNonBlocking(docRef, {
-            aiSummary: {
-              shortSummary: result.shortSummary,
-              bulletPoints: result.bulletPoints
-            },
-            tags: combinedTags,
-            updatedAt: serverTimestamp(),
-          })
+    try {
+      let bookmark: Bookmark
+
+      if (files.length > 0) {
+        const formData = new FormData()
+        files.forEach((file) => formData.append("files", file))
+        formData.append("status", values.status)
+        if (values.description) formData.append("description", values.description)
+        if (tags.length > 0) formData.append("tags", JSON.stringify(tags))
+
+        const settings = localStorage.getItem("bookmarkflow-user-settings")
+        if (settings) {
+          formData.append("settings", settings)
         }
-      }).catch(err => console.error("AI summarization error:", err))
+
+        bookmark = await submitBookmarkFiles(formData)
+      } else {
+        const parsed = z.string().url().safeParse(url)
+        if (!parsed.success) {
+          form.setError("url", { message: "Please enter a valid URL" })
+          return
+        }
+
+        const settingsString = localStorage.getItem("bookmarkflow-user-settings")
+        const settings = settingsString ? JSON.parse(settingsString) : undefined
+
+        bookmark = await submitBookmarkUrl({
+          url,
+          status: values.status as BookmarkStatus,
+          description: values.description,
+          tags,
+          settings,
+        })
+      }
+
+      onAdd?.(bookmark)
+      setOpen(false)
+      form.reset()
+      setFiles([])
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to save bookmark."
+      toast({ title: "Error", description: message, variant: "destructive" })
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -127,7 +141,7 @@ export function AddBookmarkDialog() {
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl text-primary">Add Bookmark</DialogTitle>
           <DialogDescription>
-            Save a link to your collection. AI will automatically generate a summary.
+            Paste a URL or upload a PDF/image. Content is extracted locally and summarized by AI.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -139,43 +153,62 @@ export function AddBookmarkDialog() {
                 <FormItem>
                   <FormLabel>URL</FormLabel>
                   <FormControl>
-                    <Input placeholder="https://..." {...field} />
+                    <Input placeholder="https://..." {...field} disabled={isSubmitting} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Page title" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <FormItem>
+              <FormLabel>Or upload PDF / image(s)</FormLabel>
+              <FormControl>
+                <div className="space-y-2">
+                  <Input
+                    type="file"
+                    multiple
+                    accept=".pdf,image/*"
+                    disabled={isSubmitting}
+                    onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                  />
+                  {files.length > 0 && (
+                    <p className="text-xs text-muted-foreground italic pl-1">
+                      {files.length} file(s) selected
+                    </p>
+                  )}
+                </div>
+              </FormControl>
+            </FormItem>
             <FormField
               control={form.control}
               name="status"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select status" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {STATUS_OPTIONS.map(status => (
+                      {STATUS_OPTIONS.map((status) => (
                         <SelectItem key={status} value={status}>{status}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Notes..." className="resize-none" {...field} disabled={isSubmitting} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -187,27 +220,16 @@ export function AddBookmarkDialog() {
                 <FormItem>
                   <FormLabel>Tags (comma separated)</FormLabel>
                   <FormControl>
-                    <Input placeholder="work, research, hobby" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Notes..." {...field} />
+                    <Input placeholder="work, research, hobby" {...field} disabled={isSubmitting} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <DialogFooter>
-              <Button type="submit" className="w-full">Save Bookmark</Button>
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Saving..." : "Save Bookmark"}
+              </Button>
             </DialogFooter>
           </form>
         </Form>

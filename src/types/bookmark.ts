@@ -1,7 +1,5 @@
-import { Timestamp } from "firebase/firestore";
-
 export type BookmarkStatus = 'to-read' | 'reading' | 'done';
-export type ReadLength = 'Short' | 'Medium' | 'Long';
+export type ReadLength = string;
 
 export interface AiSummary {
   shortSummary: string;
@@ -18,8 +16,8 @@ export interface Bookmark {
   wordCount: number;
   tags: string[];
   aiSummary: AiSummary | null;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export const STATUS_OPTIONS: BookmarkStatus[] = ['to-read', 'reading', 'done'];

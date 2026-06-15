@@ -10,27 +10,22 @@ import {
   useSensor,
   useSensors,
   DragStartEvent,
-  DragOverEvent,
   DragEndEvent,
-  DefaultAnnouncements,
 } from "@dnd-kit/core"
-import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
-import { doc, serverTimestamp } from "firebase/firestore"
-import { useFirestore } from "@/firebase"
-import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
 import type { Bookmark, BookmarkStatus } from "@/types/bookmark"
+import { updateBookmarkStatus } from "@/actions/bookmarks"
 import { KanbanColumn } from "./kanban-column"
 import { KanbanItem } from "./kanban-item"
 
 interface KanbanBoardProps {
   bookmarks: Bookmark[]
+  onStatusChange?: (id: string, status: BookmarkStatus) => void
 }
 
-const DEMO_USER_ID = "demo-user"
 const COLUMNS: BookmarkStatus[] = ["to-read", "reading", "done"]
 
-export function KanbanBoard({ bookmarks }: KanbanBoardProps) {
-  const db = useFirestore()
+export function KanbanBoard({ bookmarks, onStatusChange }: KanbanBoardProps) {
   const [activeBookmark, setActiveBookmark] = React.useState<Bookmark | null>(null)
 
   const sensors = useSensors(
@@ -50,22 +45,16 @@ export function KanbanBoard({ bookmarks }: KanbanBoardProps) {
     if (bookmark) setActiveBookmark(bookmark)
   }
 
-  const handleDragOver = (event: DragOverEvent) => {
-    // We don't need logic here since we handle the move on drag end to keep it simple
-    // and let Firestore handle the state refresh
-  }
-
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
-    if (!over || !db) return
+    if (!over) return
 
     const activeId = active.id as string
     const overId = over.id as string
 
-    const activeBookmark = bookmarks.find((b) => b.id === activeId)
-    if (!activeBookmark) return
+    const dragged = bookmarks.find((b) => b.id === activeId)
+    if (!dragged) return
 
-    // Find if we dropped over a column or another item
     let newStatus: BookmarkStatus | undefined
 
     if (COLUMNS.includes(overId as BookmarkStatus)) {
@@ -77,11 +66,11 @@ export function KanbanBoard({ bookmarks }: KanbanBoardProps) {
       }
     }
 
-    if (newStatus && newStatus !== activeBookmark.status) {
-      const bookmarkRef = doc(db, "users", DEMO_USER_ID, "bookmarks", activeId)
-      updateDocumentNonBlocking(bookmarkRef, {
-        status: newStatus,
-        updatedAt: serverTimestamp(),
+    if (newStatus && newStatus !== dragged.status) {
+      onStatusChange?.(activeId, newStatus)
+      updateBookmarkStatus(activeId, newStatus).catch((error) => {
+        console.error("[kanban-board] Failed to update status:", error)
+        onStatusChange?.(activeId, dragged.status)
       })
     }
 

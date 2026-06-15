@@ -1,4 +1,5 @@
 import { config } from 'dotenv';
 config();
 
-import '@/ai/flows/auto-summarize-bookmark.ts';
+import '@/ai/flows/generate-insight';
+import '@/ai/flows/auto-summarize-bookmark';
