@@ -35,8 +35,10 @@ export function SettingsDialog() {
   const [settings, setSettings] = React.useState<UserSettings>(DEFAULT_SETTINGS)
   const { toast } = useToast()
   const { theme, setTheme } = useTheme()
+  const [mounted, setMounted] = React.useState(false)
 
   React.useEffect(() => {
+    setMounted(true)
     const saved = localStorage.getItem("bookmarkflow-user-settings")
     if (saved) {
       try {
@@ -105,7 +107,7 @@ export function SettingsDialog() {
               <Label htmlFor="themeSelect" className="font-normal">Theme</Label>
               <select
                 id="themeSelect"
-                value={theme}
+                value={mounted ? theme : "system"}
                 onChange={(e) => setTheme(e.target.value)}
                 className="flex h-9 w-[120px] items-center justify-between rounded-none border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
